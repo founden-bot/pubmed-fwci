@@ -1,0 +1,4 @@
+{
+  "name": { "message": "FWCI for PubMed, by Frontier" },
+  "description": { "message": "Shows each paper's field-weighted citation impact, citation percentile and citations on PubMed, marks retracted papers, and sorts results by FWCI." }
+}

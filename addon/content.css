@@ -1,0 +1,27 @@
+.fwcipm { box-sizing: border-box; font-size: 1.4rem; line-height: 1.45; color: #212121; }
+.fwcipm * { box-sizing: border-box; }
+.fwcipm a.fwcipm-link { color: #1d4ed8; text-decoration: none; background: none; }
+.fwcipm a.fwcipm-link:hover, .fwcipm a.fwcipm-link:focus-visible { text-decoration: underline; }
+.fwcipm a.fwcipm-link::after { content: none; }
+.fwcipm-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin: 4px 0; font-variant-numeric: tabular-nums; }
+.fwcipm-line .fwcipm-lead { font-weight: 600; }
+.fwcipm-part { color: #4b5563; }
+.fwcipm-top { color: #212121; font-weight: 600; }
+.fwcipm-retracted, .fwcipm-alert { color: #b91c1c; font-weight: 600; }
+.fwcipm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 16px; padding: 10px 0; border-top: 1px solid #d6d7d9; border-bottom: 1px solid #d6d7d9; }
+.fwcipm-bar .fwcipm-word { flex: 1 1 260px; }
+.fwcipm button.fwcipm-button { margin: 0; padding: 6px 14px; width: auto; border: 1px solid #1d4ed8; border-radius: 6px; background: #fff; color: #1d4ed8; font: inherit; font-weight: 600; cursor: pointer; }
+.fwcipm button.fwcipm-button:hover { background: #eff4ff; }
+.fwcipm button.fwcipm-button:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+.fwcipm-word, .fwcipm-label { color: #4b5563; }
+.fwcipm-panel { margin: 16px 0 24px; padding: 16px; border: 1px solid #d6d7d9; border-radius: 8px; background: #fff; }
+.fwcipm-panel p { margin: 10px 0 0; padding: 0; font-size: inherit; line-height: inherit; }
+.fwcipm-panel h2.fwcipm-heading { margin: 0; padding: 0; border: 0; font-size: 1.6rem; line-height: 1.3; font-weight: 600; color: #212121; }
+.fwcipm-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px 20px; margin-top: 12px; }
+.fwcipm-value { font-size: 2rem; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fwcipm-first .fwcipm-value { color: #1d4ed8; }
+.fwcipm-figure .fwcipm-word { font-size: 1.3rem; line-height: 1.4; }
+.fwcipm-next { display: flex; flex-wrap: wrap; gap: 4px 20px; padding-top: 10px !important; border-top: 1px solid #e5e7eb; }
+.fwcipm-strong { font-weight: 600; }
+.fwcipm-source { font-size: 1.2rem !important; color: #6b7280; }
+@media print { .fwcipm-bar { display: none; } }

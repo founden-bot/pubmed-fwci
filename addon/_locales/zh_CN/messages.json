@@ -1,0 +1,4 @@
+{
+  "name": { "message": "FWCI for PubMed, by Frontier" },
+  "description": { "message": "在 PubMed 中显示每篇论文的 FWCI（领域加权引用影响力）、引用百分位和被引次数，标出已撤稿论文，并可按 FWCI 排序。" }
+}

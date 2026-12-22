@@ -213,7 +213,8 @@
     const kept = answer.records[pmid];
     const record = kept && !kept.n ? kept : null;
     drawPanel(panel, record, null, answer.state);
-    heading.after(panel);
+    // PubMed keeps two titles in one header, one for wide windows and one for narrow: the panel goes under both.
+    (heading.closest("header") || heading).after(panel);
     if (!record) return;
     const detail = await ask({ ask: "detail", work: record.w });
     if (detail) drawPanel(panel, record, detail, answer.state);

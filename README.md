@@ -1,39 +1,49 @@
-# FWCI for PubMed, by Frontier
+# FWCI for Google Scholar & PubMed, by Frontier
 
-A free browser add-on that shows each paper's **field-weighted citation impact (FWCI)**, **citation percentile** and **citations** on PubMed, and sorts a page of results by FWCI. For Firefox 140 and later.
+A free browser add-on that shows **field-weighted citation impact (FWCI)** where researchers already read about papers: on Google Scholar profiles and on PubMed. For Firefox 140 and later, Chrome and Edge.
 
-![PubMed results sorted by FWCI, with a line of figures under each paper](docs/results.png)
-
-## What it shows
-
-- **In search results, similar articles and "cited by" lists:** one line under each paper, for example `FWCI 3.21 · Top 10% · 214 citations`. Retracted papers are marked.
-- **Sort this page by FWCI**, and back to PubMed's order, with one button.
-- **On a paper's own page:** a Citation impact box with the same figures in words, how many of the citing papers share no author with it, and links to a fuller check, citation alerts and its authors' records on [Frontier](https://frontierresearch.co/check).
+![A Google Scholar profile with a Citation impact box above the list and an FWCI under each paper](docs/scholar.png)
 
 FWCI is a paper's citations against those expected for papers of the same field, type and year. 1.00 is what is expected, 2.00 is twice that. A raw count cannot tell a well cited mathematics paper from an ordinary oncology one; this can.
 
+## On a Google Scholar profile
+
+- **A Citation impact box:** the average FWCI of the researcher's papers, how many are among the 10% most cited of their field, type and year, and the share of citing papers written by others.
+- **A line under each paper:** its FWCI, and Top 1% or Top 10% when it is. Retracted papers are marked.
+- **Sort the list by FWCI**, and back to Scholar's order, with one button.
+
+The profile's owner is found by the papers: the add-on looks up a few titles and takes the author who wrote them and carries the profile's name. A record that OpenAlex holds in two parts is read as one.
+
+## On PubMed
+
+- **In search results, similar articles and "cited by" lists:** one line under each paper, for example `FWCI 3.21 · Top 10% · 214 citations`, and a button that sorts the page by FWCI.
+- **On a paper's own page:** a Citation impact box with the same figures in words, how many of the citing papers share no author with it, and links to a fuller check, citation alerts and its authors' records on [Frontier](https://frontierresearch.co/check).
+
+![PubMed results sorted by FWCI, with a line of figures under each paper](docs/results.png)
+
 ## What it reads and what it sends
 
-- It runs on pubmed.ncbi.nlm.nih.gov only, and its one permission is to keep what it read in your browser's own storage.
-- It sends the PubMed IDs of the papers on the page to [OpenAlex](https://openalex.org), a nonprofit index of research, with no cookie and no address of the page. Search words, names and accounts are never sent.
-- Frontier gets nothing. A page of ours opens only when you click its link.
-- Figures are kept for 30 days, so a paper is asked for once a month at most. OpenAlex gives each network a free daily allowance.
+- It runs on scholar.google.com/citations and pubmed.ncbi.nlm.nih.gov only, and its one other permission is to keep what it read in your browser's own storage.
+- It sends the PubMed IDs of the papers on the page, or up to eight titles of a profile, to [OpenAlex](https://openalex.org), a nonprofit index of research, with no cookie and no address of the page.
+- It opens and reads nothing more of Google Scholar or PubMed than the page in front of you.
+- Frontier gets nothing. A page of ours opens only when you click its link. The whole [privacy policy](PRIVACY.md).
+- Figures are kept for 30 days. OpenAlex gives each network a free daily allowance; when it is used up, the box says so and it renews at midnight UTC.
 
-These figures are OpenAlex's. Scopus and SciVal calculate an FWCI from their own index, so theirs differ. OpenAlex calculates none for some document types and very new papers.
+These figures are OpenAlex's. Scopus and SciVal calculate an FWCI from their own index, so theirs differ, and OpenAlex counts fewer citing documents than Google Scholar. It calculates no FWCI for some document types and very new papers.
 
-This add-on is not made or endorsed by the National Library of Medicine, which runs PubMed.
+This add-on is not made or endorsed by Google or by the National Library of Medicine, which runs PubMed.
 
 ## Build and test
 
 ```sh
-sh build.sh               # dist/pubmed-fwci.zip, from addon/ as it is: no bundler, no minified code
+sh build.sh               # dist/fwci-scholar-pubmed.zip, from addon/ as it is: no bundler, no minified code
 node --test test/*.mjs
 ```
 
 ## 中文
 
-在 PubMed 的检索结果和论文页面上直接显示每篇论文的 **FWCI（领域加权引用影响力）**、**引用百分位** 和 **被引次数**，标出已撤稿论文，并可一键按 FWCI 排列本页。界面随浏览器语言显示中文或英文。
+在 Google Scholar 学者主页和 PubMed 上直接显示论文的 **FWCI（领域加权引用影响力）**。学者主页：平均 FWCI、前 10% 论文、他引比例，每篇论文下显示 FWCI，并可按 FWCI 排序。PubMed：检索结果和论文页面显示 FWCI、引用百分位和被引次数，标出已撤稿论文。界面随浏览器语言显示中文或英文。
 
-数据来自非营利科研索引 OpenAlex，发送的只有页面上论文的 PubMed ID；检索词和账号信息不会发送，Frontier 不会收到任何信息。
+数据来自非营利科研索引 OpenAlex，发送的只有论文的 PubMed ID，或主页上最多八篇论文的标题；检索词和账号信息不会发送，Frontier 不会收到任何信息。
 
-MIT licence. Questions and wrong figures: please open an issue with the PubMed ID.
+MIT licence. Questions and wrong figures: please open an issue with the profile's address or the PubMed ID.

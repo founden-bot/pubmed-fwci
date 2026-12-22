@@ -34,5 +34,57 @@ test("the largest FWCI comes first, none last, equals in PubMed's order", () => 
 test("figures are written the way people read them", () => {
   assert.equal(L.fwciText(3.456), "3.46");
   assert.equal(L.fwciText(131.2), "131");
+  assert.equal(L.fwciText(3014.4), "3,014");
   assert.equal(L.grouped(1234567), "1,234,567");
+});
+
+test("the titles that name one paper are asked for, short and cut ones are not", () => {
+  assert.deepEqual(L.telling(["Deep learning", "Visualizing Data using t-SNE", "Visualizing data using t-SNE!", "A very long title that Scholar has cut before it e\u2026", "\u57fa\u4e8e\u6df1\u5ea6\u5b66\u4e60\u7684\u56fe\u50cf\u8bc6\u522b\u65b9\u6cd5"]), ["visualizing data using t sne", "\u57fa\u4e8e\u6df1\u5ea6\u5b66\u4e60\u7684\u56fe\u50cf\u8bc6\u522b\u65b9\u6cd5"]);
+  assert.equal(L.telling(Array.from({ length: 20 }, (_, i) => `one two three four five ${i}`)).length, 8);
+});
+test("an author is the profile's owner when no part of the name contradicts it", () => {
+  for (const [a, p] of [["Geoffrey E. Hinton", "Geoffrey Hinton"], ["G. Hinton", "Geoffrey Hinton"], ["Hinton Geoffrey", "Geoffrey Hinton"], ["Jose Garcia-Lopez", "Jos\u00e9 Garc\u00eda L\u00f3pez, PhD"], ["Alex Krizhevsky", "Alexander Krizhevsky"]]) assert.equal(L.sameName(a, p), true, `${a} / ${p}`);
+  for (const [a, p] of [["Jane Hinton", "Geoffrey Hinton"], ["Geoffrey Smith", "Geoffrey Hinton"], ["Ilya Sutskever", "Geoffrey Hinton"], ["Wei Zhang", "Wei Wang"]]) assert.equal(L.sameName(a, p), false, `${a} / ${p}`);
+});
+test("the owner is found among the authors of the papers, split records and all", () => {
+  const g = (id, key_display_name, count) => ({ key: `https://openalex.org/${id}`, key_display_name, count });
+  const groups = [g("A2", "Ilya Sutskever", 9), g("A1", "Geoffrey E. Hinton", 8), g("A3", "G. Hinton", 2), g("A4", "Geoff Hinton", 1), g("A5", "Jane Hinton", 5)];
+  assert.deepEqual(L.owners(groups, "Geoffrey Hinton", 8), ["A1", "A3"]);
+  assert.deepEqual(L.owners(groups, "Someone Else", 8), []);
+  assert.deepEqual(L.owners([g("A1", "Wei Zhang", 7), g("A2", "Li Na", 3)], "\u5f20\u4f1f", 8), ["A1"]);
+  assert.deepEqual(L.owners([g("A1", "Wei Zhang", 7), g("A2", "Li Na", 6)], "\u5f20\u4f1f", 8), []);
+});
+test("a record counts papers, not datasets or repository copies, and one version of an eLife paper", () => {
+  const work = (id, title, type, c, fwci, extra) => ({ id: `https://openalex.org/${id}`, title, type, cited_by_count: c, fwci, citation_normalized_percentile: { value: 0.95, is_in_top_1_percent: false, is_in_top_10_percent: c > 5 }, primary_location: { source: { type: "journal" } }, ...extra });
+  const r = L.record([
+    work("W1", "One <i>good</i> paper", "article", 10, 3),
+    work("W2", "Its data", "dataset", 8, 9),
+    work("W3", "One good paper", "article", 7, 5, { primary_location: { source: { type: "repository" } } }),
+    work("W4", "Versions", "article", 6, 2, { doi: "https://doi.org/10.7554/eLife.91034.3" }),
+    work("W5", "Versions", "article", 1, 8, { doi: "https://doi.org/10.7554/eLife.91034" }),
+    work("W6", "Too new", "review", 0, null),
+  ], 6, 5);
+  assert.deepEqual({ q: r.q, w: r.w, m: r.m, k: r.k, all: r.all, top: r.top }, { q: 3, w: 2, m: 2.5, k: 2, all: 6, top: ["W1", "W4"] });
+  assert.deepEqual(r.t["one good paper"], ["W1", 3, 10, 10, 0]);
+  const twice = L.record([work("W7", "Seen twice", "preprint", 900, null, { primary_location: { source: { type: "repository" } } }), work("W8", "Seen twice", "article", 90, 4)], 2, 5);
+  assert.equal(twice.t["seen twice"][0], "W8");
+  assert.equal(L.stale({ ...r, at: 100 }, 129), false);
+});
+test("a row finds its paper by its title, a cut title by its start when only one paper fits", () => {
+  const papers = { "deep learning": ["W1"], "a long title about the measurement of small effects in physics": ["W2"], "a long title about the measurement of small effects in biology": ["W3"] };
+  assert.deepEqual(L.byTitle("Deep Learning", papers), ["W1"]);
+  assert.deepEqual(L.byTitle("A long title about the measurement of small effects in phy\u2026", papers), ["W2"]);
+  assert.equal(L.byTitle("A long title about the measurement of small\u2026", papers), null);
+  assert.equal(L.byTitle("constructor", papers), null);
+});
+test("a profile is known by its user number", () => {
+  assert.equal(L.profileOf("https://scholar.google.com/citations?hl=en&user=JicYPdAAAAAJ&view_op=list_works"), "JicYPdAAAAAJ");
+  assert.equal(L.profileOf("https://scholar.google.com/citations?view_op=search_authors&mauthors=x"), null);
+});
+test("only a used-up day stops the reading, not requests that came too fast", () => {
+  assert.equal(L.isSpent({ reason: "daily_budget" }, "0"), true);
+  assert.equal(L.isSpent({ reason: "rate_limit" }, "0"), false);
+  assert.equal(L.isSpent(null, "781"), false);
+  assert.equal(L.isSpent(null, "0"), true);
+  assert.equal(L.isSpent(null, null), false);
 });

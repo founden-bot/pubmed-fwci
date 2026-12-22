@@ -4,7 +4,7 @@
  */
 (() => {
   const L = FwciLib;
-  const SITE = "https://frontierresearch.co";
+  const { chinese, lang, ask, el, anchor, figure } = FwciUi;
   const TEXT = {
     en: {
       fwci: "FWCI", percentile: "Citation percentile", citations: "Citations", others: "By others",
@@ -24,7 +24,7 @@
       offline: "OpenAlex could not be read just now. Reload the page to try again.",
       spent: "OpenAlex's free daily allowance for your network is used up. It renews at midnight UTC.",
       full: "Full check of this paper", alert: "Email me when it is cited", authors: "Its authors' records: ",
-      yours: "Your paper? See who cites your work", source: "Figures: OpenAlex. Shown by FWCI for PubMed, by Frontier.",
+      yours: "Your paper? See who cites your work", source: "Figures: OpenAlex. Shown by FWCI for Google Scholar & PubMed, by Frontier.",
     },
     zh: {
       fwci: "FWCI", percentile: "引用百分位", citations: "被引次数", others: "他引",
@@ -44,30 +44,11 @@
       offline: "暂时无法读取 OpenAlex，请刷新页面重试。",
       spent: "您所在网络今天的 OpenAlex 免费额度已用完，将在 UTC 零点恢复。",
       full: "查看这篇论文的完整检查", alert: "有新引用时邮件通知我", authors: "作者的学术记录：",
-      yours: "这是您的论文？查看谁在引用您的研究", source: "数据来源：OpenAlex。由 FWCI for PubMed, by Frontier 显示。",
+      yours: "这是您的论文？查看谁在引用您的研究", source: "数据来源：OpenAlex。由 FWCI for Google Scholar & PubMed, by Frontier 显示。",
     },
   };
-  const chinese = String(chrome.i18n.getUILanguage() || "").toLowerCase().startsWith("zh");
   const t = chinese ? TEXT.zh : TEXT.en;
-  const lang = chinese ? "zh-Hans" : "en";
-
-  const link = (path, place) => `${SITE}${path}${path.includes("?") ? "&" : "?"}utm_source=pubmed-addon&utm_medium=addon&utm_campaign=${place}`;
-  const ask = async (message) => {
-    try { return await chrome.runtime.sendMessage(message); } catch (e) { return null; }
-  };
-  const el = (name, className, text) => {
-    const node = document.createElement(name);
-    if (className) node.className = className;
-    if (text != null) node.textContent = text;
-    return node;
-  };
-  const anchor = (text, address, className = "") => {
-    const a = el("a", `fwcipm-link ${className}`.trim(), text);
-    a.href = address;
-    a.target = "_blank";
-    a.rel = "noopener";
-    return a;
-  };
+  const link = (path, place) => FwciUi.link("pubmed-addon", path, place);
 
   // ---- Lists ----------------------------------------------------------------------------------------------------------
   const seen = new WeakSet();
@@ -150,12 +131,6 @@
   }
 
   // ---- One paper ------------------------------------------------------------------------------------------------------
-  function figure(label, value, word, lead) {
-    const box = el("div", `fwcipm-figure${lead ? " fwcipm-first" : ""}`);
-    box.append(el("div", "fwcipm-label", label), el("div", "fwcipm-value", value));
-    if (word) box.append(el("div", "fwcipm-word", word));
-    return box;
-  }
   const fwciWord = (f) => {
     if (f == null) return t.noFwciWord;
     const x = L.fwciText(f);

@@ -1,21 +1,65 @@
 {
   "manifest_version": 3,
   "name": "__MSG_name__",
+  "short_name": "FWCI",
   "description": "__MSG_description__",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "default_locale": "en",
   "homepage_url": "https://frontierresearch.co/check",
-  "icons": { "48": "icon-48.png", "96": "icon-96.png", "128": "icon-128.png" },
-  "permissions": ["storage"],
-  "background": { "service_worker": "background.js", "scripts": ["lib.js", "background.js"] },
+  "icons": {
+    "48": "icon-48.png",
+    "96": "icon-96.png",
+    "128": "icon-128.png"
+  },
+  "permissions": [
+    "storage"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": [
+      "lib.js",
+      "background.js"
+    ]
+  },
   "content_scripts": [
-    { "matches": ["https://pubmed.ncbi.nlm.nih.gov/*"], "js": ["lib.js", "content.js"], "css": ["content.css"], "run_at": "document_idle" }
+    {
+      "matches": [
+        "https://pubmed.ncbi.nlm.nih.gov/*"
+      ],
+      "js": [
+        "lib.js",
+        "ui.js",
+        "pubmed.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://scholar.google.com/citations*"
+      ],
+      "js": [
+        "lib.js",
+        "ui.js",
+        "scholar.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_idle"
+    }
   ],
   "browser_specific_settings": {
     "gecko": {
       "id": "pubmed-fwci@frontierresearch.co",
       "strict_min_version": "140.0",
-      "data_collection_permissions": { "required": ["websiteContent"] }
+      "data_collection_permissions": {
+        "required": [
+          "websiteContent"
+        ]
+      }
     }
   }
 }

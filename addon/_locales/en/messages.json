@@ -1,4 +1,8 @@
 {
-  "name": { "message": "FWCI for PubMed, by Frontier" },
-  "description": { "message": "Shows each paper's field-weighted citation impact, citation percentile and citations on PubMed, marks retracted papers, and sorts results by FWCI." }
+  "name": {
+    "message": "FWCI for Google Scholar & PubMed, by Frontier"
+  },
+  "description": {
+    "message": "FWCI on Google Scholar profiles and PubMed: field-weighted impact, top 10% papers, citations by others. Sort by FWCI."
+  }
 }

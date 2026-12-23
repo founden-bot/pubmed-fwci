@@ -1,13 +1,15 @@
 /**
- * Reads OpenAlex for the pages (content.js asks, this answers) and keeps what it read in the browser's own storage.
- * What leaves the browser is PubMed IDs, or the titles of a few papers of a Scholar profile, to OpenAlex, with no cookie and
- * no address of the page. Nothing goes to Google or to Frontier.
+ * Reads OpenAlex for the pages (pubmed.js, scholar.js and results.js ask, this answers) and keeps what it read in the
+ * browser's own storage. What leaves the browser is the identifiers or titles of papers on the page, to OpenAlex, with no
+ * cookie and no address of the page. Nothing goes to Google or to Frontier.
  */
 /* global FwciLib, importScripts */
 if (typeof FwciLib === "undefined" && typeof importScripts === "function") importScripts("lib.js");
 
 const store = chrome.storage.local;
 let spentUntil = 0;
+/** The share of the day's free allowance this network has left, by OpenAlex's last answer. The whole network shares it. */
+let left = null;
 let nextTurn = 0;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -34,9 +36,12 @@ async function call(address) {
     } catch (e) {
       return { ok: false, state: "offline" };
     }
+    const limit = Number(res.headers.get("x-ratelimit-limit"));
+    const remaining = res.headers.get("x-ratelimit-remaining");
+    if (limit > 0 && remaining != null) left = Number(remaining) / limit;
     if (res.status === 429) {
       const body = await res.json().catch(() => null);
-      if (FwciLib.isSpent(body, res.headers.get("x-ratelimit-remaining"))) {
+      if (FwciLib.isSpent(body, remaining)) {
         spentUntil = Date.now() + Math.min(Number(res.headers.get("x-ratelimit-reset")) || 3600, 86400) * 1000;
         return { ok: false, state: "spent" };
       }
@@ -152,11 +157,56 @@ async function profile({ user, name, titles }) {
   return { record: out, state: "read" };
 }
 
+/**
+ * The figures of the papers on a page of Google Scholar's results. A result whose link carries an identifier costs one
+ * credit with all the others; the rest are found by title, which costs ten. So titles are looked up by themselves only while
+ * the network has room to spare, and otherwise when the reader asks (`all`). Each row is { id, key, title, year }.
+ */
+async function results({ rows, all }) {
+  const day = FwciLib.today();
+  const asked = (rows || []).slice(0, 40).filter((r) => r && r.id && (r.key || r.title));
+  const kept = await store.get(asked.map((r) => `r:${r.id}`));
+  const records = {};
+  let missing = [];
+  for (const row of asked) {
+    const record = kept[`r:${row.id}`];
+    if (FwciLib.stale(record, day)) missing.push(row);
+    else records[row.id] = record;
+  }
+  let state = "read";
+  const read = async (addresses, group) => {
+    const answers = await Promise.all(addresses.map(call));
+    const failed = answers.find((a) => !a.ok);
+    if (failed) state = failed.state;
+    const found = FwciLib.matchResults(group, answers.flatMap((a) => (a.ok ? a.data.results || [] : [])), day);
+    const write = {};
+    for (const [id, record] of found) write[`r:${id}`] = records[id] = record;
+    if (found.size) await store.set(write).catch(() => {});
+    missing = missing.filter((r) => !found.has(r.id));
+    return !failed;
+  };
+  const keys = missing.map((r) => r.key).filter(Boolean);
+  if (keys.length) await read(FwciLib.keyAddresses(keys), missing);
+  let waiting = 0;
+  if (state === "read" && missing.length) {
+    const titled = missing.filter((r) => r.title);
+    if (!all && left != null && left < FwciLib.SPARE) waiting = titled.length;
+    else if (!titled.length || (await read([FwciLib.titlesAddress(titled.map((r) => r.title))], titled))) {
+      // Asked for every way there is: OpenAlex does not hold these, so they are not asked for again for a few days.
+      const write = {};
+      for (const row of missing) write[`r:${row.id}`] = { n: 1, at: day };
+      if (missing.length) await store.set(write).catch(() => {});
+    }
+  }
+  return { records, state, waiting };
+}
+
 chrome.runtime.onMessage.addListener((message, _sender, answer) => {
   const work = message && message.ask === "papers" ? papers(message.pmids) : message && message.ask === "detail" ? detail(message.work)
-    : message && message.ask === "profile" ? profile(message) : null;
+    : message && message.ask === "profile" ? profile(message) : message && message.ask === "results" ? results(message) : null;
   if (!work) return false;
-  work.then(answer, () => answer(null));
+  // `until` is when the network's allowance renews: a day after its first use, not a fixed hour.
+  work.then((x) => answer(x && { ...x, until: spentUntil }), () => answer(null));
   return true;
 });
 

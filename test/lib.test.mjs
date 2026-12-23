@@ -88,3 +88,51 @@ test("only a used-up day stops the reading, not requests that came too fast", ()
   assert.equal(L.isSpent(null, "0"), true);
   assert.equal(L.isSpent(null, null), false);
 });
+test("a search result's link gives its identifier", () => {
+  const is = {
+    "https://journals.aps.org/rmp/abstract/10.1103/RevModPhys.56.579": "doi:10.1103/revmodphys.56.579",
+    "https://iopscience.iop.org/article/10.1088/1748-9326/aa5557/meta": "doi:10.1088/1748-9326/aa5557",
+    "https://www.emerald.com/insight/content/doi/10.1108/ICS-10-2017-0073/full/html?journalCode=ics": "doi:10.1108/ics-10-2017-0073",
+    "https://www.frontiersin.org/journals/chemistry/articles/10.3389/fchem.2022.827563/full": "doi:10.3389/fchem.2022.827563",
+    "https://link.springer.com/article/10.1023/B:CJOP.0000044002.05657.04": "doi:10.1023/b:cjop.0000044002.05657.04",
+    "https://link.springer.com/content/pdf/10.1007/s10462-020-09825-6.pdf": "doi:10.1007/s10462-020-09825-6",
+    "https://www.nature.com/articles/nenergy201510": "doi:10.1038/nenergy201510",
+    "https://www.nature.com/articles/s41586-021-03819-2.pdf": "doi:10.1038/s41586-021-03819-2",
+    "https://arxiv.org/abs/1706.03762": "doi:10.48550/arxiv.1706.03762",
+    "https://arxiv.org/pdf/hep-th/9711200": "doi:10.48550/arxiv.hep-th/9711200",
+    "https://pubs.rsc.org/en/content/articlehtml/2022/sc/d2sc00291d": "doi:10.1039/d2sc00291d",
+    "https://www.jstor.org/stable/1914185": "doi:10.2307/1914185",
+    "https://pmc.ncbi.nlm.nih.gov/articles/PMC3737000/": "pmc:PMC3737000",
+    "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4212203/pdf/x.pdf": "pmc:PMC4212203",
+    "https://pubmed.ncbi.nlm.nih.gov/9500320/": "pmid:9500320",
+    "https://www.sciencedirect.com/science/article/pii/S0973082614000246": null,
+    "https://books.google.com/books?hl=en&id=ZyjW37iGhaQC": null,
+    "not an address": null,
+  };
+  for (const [address, key] of Object.entries(is)) assert.equal(L.keyOf(address), key, address);
+});
+test("identifiers are asked for kind by kind, titles in one search", () => {
+  const list = L.keyAddresses(["doi:10.1/a", "pmc:PMC1", "doi:10.1/b", "pmid:7"]);
+  assert.equal(list.length, 3);
+  assert.ok(list[0].includes("filter=doi:10.1%2Fa|10.1%2Fb&"));
+  assert.ok(list[1].includes("filter=ids.pmcid:PMC1&"));
+  assert.ok(L.titlesAddress(["a b", "c d"]).includes(encodeURIComponent('("a b" OR "c d")')));
+});
+test("the year is the one that ends the source, not one inside a name", () => {
+  assert.equal(L.yearOf("GE Hinton, S Osindero\u00a0- Neural computation, 2006 - direct.mit.edu"), 2006);
+  assert.equal(L.yearOf("K Beznosov - \u2026 of the 2004 workshop on New security, 2005 - dl.acm.org"), 2005);
+  assert.equal(L.yearOf("Y Imry - 2002 - books.google.com"), 2002);
+  assert.equal(L.yearOf("DM Asner, T Barnes - arXiv preprint arXiv:0809.1869"), null);
+});
+test("a result is matched by its identifier, else by its title within two years", () => {
+  const work = (id, doi, name, year, fwci, type = "article", source = "journal") => ({ id: `https://openalex.org/${id}`, doi: doi && `https://doi.org/${doi}`, ids: {}, title: name, type, publication_year: year, fwci, cited_by_count: 5, primary_location: { source: { type: source } } });
+  const works = [work("W1", "10.1000/A", "One paper about a thing", 2010, 2), work("W2", null, "One paper about another thing", 2017, null, "preprint", "repository"), work("W3", "10.1000/c", "One paper about another thing", 2018, 3.5), work("W4", null, "A title used again and again", 1990, 9)];
+  const found = L.matchResults([
+    { id: "a", key: "doi:10.1000/a", title: null, year: 2010 },
+    { id: "b", key: "doi:10.48550/arxiv.1", title: "one paper about another thing", year: 2017 },
+    { id: "c", key: null, title: "a title used again and again", year: 2020 },
+  ], works, 9);
+  assert.equal(found.get("a").w, "W1");
+  assert.equal(found.get("b").w, "W3");
+  assert.equal(found.has("c"), false);
+});

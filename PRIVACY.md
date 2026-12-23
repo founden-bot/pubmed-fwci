@@ -2,11 +2,12 @@
 
 Last changed 23 December 2026.
 
-**What the add-on reads.** Two kinds of page, and only while you have one open: a researcher's profile on Google Scholar (scholar.google.com/citations) and pages of PubMed (pubmed.ncbi.nlm.nih.gov). It reads the titles of the papers shown and the name of the profile, or the PubMed IDs.
+**What the add-on reads.** Pages of Google Scholar (its search results at scholar.google.com/scholar and researchers' profiles at scholar.google.com/citations) and of PubMed (pubmed.ncbi.nlm.nih.gov), and only while you have one open. It reads which papers are shown: their titles, years and links, and the name of a profile.
 
 **What it sends, and to whom.** To [OpenAlex](https://openalex.org), a nonprofit index of research, which holds the figures:
 
 - on PubMed, the PubMed IDs of the papers on the page;
+- in Google Scholar's search results, the DOI, arXiv number or PubMed ID in the results' links, and the titles of the papers whose link has none or whose number OpenAlex does not know;
 - on a Google Scholar profile, the titles of up to eight papers on it, then the OpenAlex number of the record they belong to. The name on the profile is compared inside your browser and is not sent.
 
 These requests carry no cookie, no account, no search words and no address of the page you are on. OpenAlex sees your network address, as any website you visit does. Nothing is sent to Google, and no further page of Google Scholar or PubMed is opened or read.

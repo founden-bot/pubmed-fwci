@@ -3,6 +3,6 @@
     "message": "FWCI for Google Scholar & PubMed, by Frontier"
   },
   "description": {
-    "message": "FWCI on Google Scholar profiles and PubMed: field-weighted impact, top 10% papers, citations by others. Sort by FWCI."
+    "message": "See how each paper is cited for its field (FWCI) in Google Scholar search, on Scholar profiles and in PubMed, and sort by it."
   }
 }

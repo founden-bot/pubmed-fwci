@@ -3,7 +3,7 @@
   "name": "__MSG_name__",
   "short_name": "FWCI",
   "description": "__MSG_description__",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "default_locale": "en",
   "homepage_url": "https://frontierresearch.co/check",
   "icons": {
@@ -30,6 +30,20 @@
         "lib.js",
         "ui.js",
         "pubmed.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://scholar.google.com/scholar*"
+      ],
+      "js": [
+        "lib.js",
+        "ui.js",
+        "results.js"
       ],
       "css": [
         "content.css"

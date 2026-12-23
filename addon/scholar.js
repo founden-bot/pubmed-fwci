@@ -16,8 +16,6 @@
       sort: "Sort the list by FWCI", unsort: "Back to Scholar's order",
       who: "See who cites this record, co-authors set apart", full: "Full check of this record",
       none: "No record in OpenAlex could be matched with this profile.", search: "Look this name up on Frontier",
-      offline: "OpenAlex could not be read just now. Reload the page to try again.",
-      spent: "OpenAlex's free daily allowance for your network is used up. It renews at midnight UTC.",
       source: "Figures: OpenAlex, which counts fewer citing documents than Google Scholar. Shown by FWCI for Google Scholar & PubMed, by Frontier.",
     },
     zh: {
@@ -30,8 +28,6 @@
       sort: "按 FWCI 排列列表", unsort: "恢复 Scholar 的顺序",
       who: "查看谁在引用这些论文（合作者单独列出）", full: "查看这份学术记录的完整检查",
       none: "未能在 OpenAlex 中找到与此主页对应的学术记录。", search: "在 Frontier 上查找这个姓名",
-      offline: "暂时无法读取 OpenAlex，请刷新页面重试。",
-      spent: "您所在网络今天的 OpenAlex 免费额度已用完，将在 UTC 零点恢复。",
       source: "数据来源：OpenAlex，其收录的施引文献少于 Google Scholar。由 FWCI for Google Scholar & PubMed, by Frontier 显示。",
     },
   };
@@ -67,32 +63,16 @@
     }
     if (added && sorted) order();
   }
-  function order() {
-    const rows = [...seen].filter(([row]) => row.parentNode === list).map(([row, x]) => ({ row, ...x }));
-    rows.sort(sorted ? L.byFwci : (a, b) => a.place - b.place);
-    list.append(...rows.map((x) => x.row));
-  }
+  const order = () => FwciUi.order([...seen].filter(([row]) => row.parentNode === list).map(([entry, x]) => ({ entry, ...x })), sorted);
 
-  function sortButton() {
-    const button = el("button", "fwcipm-button", t.sort);
-    button.type = "button";
-    button.setAttribute("aria-pressed", "false");
-    button.addEventListener("click", () => {
-      sorted = !sorted;
-      button.textContent = sorted ? t.unsort : t.sort;
-      button.setAttribute("aria-pressed", String(sorted));
-      order();
-    });
-    return button;
-  }
-
-  function drawPanel({ record, state }) {
+  function drawPanel(answer) {
+    const { record, state } = answer;
     const panel = el("section", "fwcipm fwcipm-panel fwcipm-record");
     panel.lang = lang;
     panel.setAttribute("aria-label", t.heading);
     panel.append(el("h2", "fwcipm-heading", t.heading));
     if (!record || !record.q) {
-      panel.append(el("p", "fwcipm-word", state === "spent" ? t.spent : state === "offline" ? t.offline : t.none));
+      panel.append(el("p", "fwcipm-word", FwciUi.refusal(answer) || t.none));
       if (state === "read" && name) panel.append(anchor(t.search, link(`/check/researcher?q=${encodeURIComponent(name)}`, "name")));
     } else {
       const figures = el("div", "fwcipm-figures");
@@ -102,7 +82,7 @@
       const who = encodeURIComponent(record.a.join("|"));
       const next = el("p", "fwcipm-next");
       next.append(anchor(t.who, link(`/check/citations?q=${who}`, "own-record"), "fwcipm-strong"), anchor(t.full, link(`/check/researcher?q=${who}`, "record")));
-      panel.append(figures, next, sortButton());
+      panel.append(figures, next, FwciUi.sortButton(t.sort, t.unsort, (now) => { sorted = now; order(); }));
       if (record.all > L.PAGE * L.PAGES) panel.append(el("p", "fwcipm-word", t.cut(L.PAGE * L.PAGES, L.grouped(record.all))));
     }
     panel.append(el("p", "fwcipm-source", t.source));

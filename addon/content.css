@@ -29,3 +29,7 @@
 .fwcipm-record button.fwcipm-button { margin-top: 12px; }
 .gsc_a_t .fwcipm-line { font-size: 13px; margin: 2px 0 0; text-transform: none; }
 @media print { .fwcipm-bar { display: none; } }
+/* Google Scholar's results: the line sits between a paper's abstract and Scholar's own links. */
+.gs_ri .fwcipm-line { font-size: 13px; margin: 4px 0 2px; }
+.fwcipm-results { font-size: 13px; }
+.fwcipm button.fwcipm-button:disabled { opacity: .6; cursor: default; }

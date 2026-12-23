@@ -3,6 +3,6 @@
     "message": "FWCI for Google Scholar & PubMed, by Frontier"
   },
   "description": {
-    "message": "在 Google Scholar 学者主页和 PubMed 显示论文的 FWCI（领域加权引用影响力）、前 10% 论文和他引，并可按 FWCI 排序，标出已撤稿论文。"
+    "message": "在 Google Scholar 检索结果、学者主页和 PubMed 中显示论文的 FWCI（领域加权引用影响力）和前 10% 论文，并可按 FWCI 排序，标出已撤稿论文。"
   }
 }

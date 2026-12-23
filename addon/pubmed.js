@@ -21,8 +21,6 @@
       what: "FWCI is a paper's citations against those expected for its field, type and year: 1.00 is what is expected.",
       sort: "Sort this page by FWCI", unsort: "Back to PubMed's order",
       heading: "Citation impact", none: "OpenAlex has no figures for this paper yet.",
-      offline: "OpenAlex could not be read just now. Reload the page to try again.",
-      spent: "OpenAlex's free daily allowance for your network is used up. It renews at midnight UTC.",
       full: "Full check of this paper", alert: "Email me when it is cited", authors: "Its authors' records: ",
       yours: "Your paper? See who cites your work", source: "Figures: OpenAlex. Shown by FWCI for Google Scholar & PubMed, by Frontier.",
     },
@@ -41,8 +39,6 @@
       what: "FWCI 是论文被引次数与同领域、同类型、同年份论文预期被引的比值，1.00 为预期水平。",
       sort: "按 FWCI 排列本页", unsort: "恢复 PubMed 的顺序",
       heading: "引用影响力", none: "OpenAlex 暂无这篇论文的数据。",
-      offline: "暂时无法读取 OpenAlex，请刷新页面重试。",
-      spent: "您所在网络今天的 OpenAlex 免费额度已用完，将在 UTC 零点恢复。",
       full: "查看这篇论文的完整检查", alert: "有新引用时邮件通知我", authors: "作者的学术记录：",
       yours: "这是您的论文？查看谁在引用您的研究", source: "数据来源：OpenAlex。由 FWCI for Google Scholar & PubMed, by Frontier 显示。",
     },
@@ -69,36 +65,13 @@
     return line;
   }
 
-  /** The search results in their own order or by FWCI. Each stays inside the block PubMed put it in. */
-  function order() {
-    const blocks = new Map();
-    for (const [entry, row] of rows) {
-      if (!row.result || !entry.parentNode) continue;
-      if (!blocks.has(entry.parentNode)) blocks.set(entry.parentNode, []);
-      blocks.get(entry.parentNode).push({ entry, ...row });
-    }
-    for (const [parent, list] of blocks) {
-      const end = document.createComment("");
-      parent.insertBefore(end, list.reduce((a, b) => (a.entry.compareDocumentPosition(b.entry) & Node.DOCUMENT_POSITION_PRECEDING ? a : b)).entry.nextSibling);
-      list.sort(sorted ? L.byFwci : (a, b) => a.place - b.place);
-      for (const x of list) parent.insertBefore(x.entry, end);
-      end.remove();
-    }
-  }
+  const order = () => FwciUi.order([...rows].filter(([, row]) => row.result).map(([entry, row]) => ({ entry, ...row })), sorted);
 
   function drawBar(first) {
     if (bar && bar.isConnected) return;
     bar = el("div", "fwcipm fwcipm-bar");
     bar.lang = lang;
-    const button = el("button", "fwcipm-button", t.sort);
-    button.type = "button";
-    button.setAttribute("aria-pressed", "false");
-    button.addEventListener("click", () => {
-      sorted = !sorted;
-      button.textContent = sorted ? t.unsort : t.sort;
-      button.setAttribute("aria-pressed", String(sorted));
-      order();
-    });
+    const button = FwciUi.sortButton(t.sort, t.unsort, (now) => { sorted = now; order(); });
     bar.append(button, el("span", "fwcipm-word", t.what));
     first.parentNode.insertBefore(bar, first);
   }
@@ -137,10 +110,10 @@
     return x === "1.00" ? t.average : f > 1 ? t.times(x) : t.below(x);
   };
 
-  function drawPanel(panel, record, detail, state) {
+  function drawPanel(panel, record, detail, answer) {
     const parts = [el("h2", "fwcipm-heading", t.heading)];
     if (!record) {
-      parts.push(el("p", "fwcipm-word", state === "spent" ? t.spent : state === "offline" ? t.offline : t.none));
+      parts.push(el("p", "fwcipm-word", FwciUi.refusal(answer) || t.none));
     } else {
       if (record.r) parts.push(el("p", "fwcipm-alert", t.retractedWord));
       const figures = el("div", "fwcipm-figures");
@@ -187,12 +160,12 @@
     if (!answer) return;
     const kept = answer.records[pmid];
     const record = kept && !kept.n ? kept : null;
-    drawPanel(panel, record, null, answer.state);
+    drawPanel(panel, record, null, answer);
     // PubMed keeps two titles in one header, one for wide windows and one for narrow: the panel goes under both.
     (heading.closest("header") || heading).after(panel);
     if (!record) return;
     const detail = await ask({ ask: "detail", work: record.w });
-    if (detail) drawPanel(panel, record, detail, answer.state);
+    if (detail) drawPanel(panel, record, detail, answer);
   }
 
   readPaper();

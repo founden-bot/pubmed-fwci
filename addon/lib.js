@@ -1,6 +1,6 @@
 /**
  * What the add-on knows without a browser: OpenAlex's addresses, a paper's figures, and how each is written. Every
- * function is pure, so test/lib.test.mjs runs them in Node. Papers are named by their PubMed ID throughout.
+ * function is pure, so test/lib.test.mjs runs them in Node.
  */
 var FwciLib = (() => {
   const API = "https://api.openalex.org";
@@ -88,13 +88,13 @@ var FwciLib = (() => {
   /** Scholar cuts a very long title and ends it with three dots. */
   const isCut = (raw) => /(\u2026|\.\.\.)\s*$/.test(String(raw || ""));
   /** The titles that name one paper: long enough, and whole. */
-  const telling = (raws) => {
+  const telling = (raws, most = TITLES) => {
     const out = [];
     for (const raw of raws) {
       const t = title(raw);
       const long = t.split(" ").length >= 5 || (/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(t) && t.length >= 8);
       if (long && t.length <= 250 && !isCut(raw) && !out.includes(t)) out.push(t);
-      if (out.length === TITLES) break;
+      if (out.length === most) break;
     }
     return out;
   };
@@ -192,6 +192,111 @@ var FwciLib = (() => {
     const hits = Object.keys(papers).filter((k) => k.startsWith(t));
     return hits.length === 1 ? papers[hits[0]] : null;
   };
+  // ---- Google Scholar's search results ----------------------------------------------------------------------------------
+  /** Below this share of the network's free day, titles are looked up only when the reader asks: they cost ten times an identifier. */
+  const SPARE = 0.4;
+  const RESULT_FIELDS = "id,doi,ids,title,type,publication_year,primary_location,fwci,cited_by_count,citation_normalized_percentile,is_retracted";
+
+  /** The identifier a result's own link carries: "doi:...", "pmc:..." or "pmid:...", or null. */
+  const keyOf = (address) => {
+    let url;
+    try { url = new URL(address); } catch (e) { return null; }
+    const host = url.hostname.replace(/^www\./, "").toLowerCase();
+    let path = url.pathname;
+    try { path = decodeURIComponent(path); } catch (e) { /* An address that is not percent-encoded is read as it is. */ }
+    if (host.endsWith("ncbi.nlm.nih.gov")) {
+      const pmc = path.match(/\/(PMC\d+)/i);
+      const pmid = host.startsWith("pubmed") ? path.match(/^\/(\d{1,9})\/?$/) : path.match(/^\/pubmed\/(\d{1,9})\/?$/);
+      return pmc ? `pmc:${pmc[1].toUpperCase()}` : pmid ? `pmid:${pmid[1]}` : null;
+    }
+    const doi = path.match(/10\.\d{4,9}\/[^\s?#]+/);
+    if (doi) {
+      let d = doi[0].toLowerCase().replace(/\/+$/, "");
+      for (let last = null; last !== d; ) {
+        last = d;
+        d = d.replace(/\/(full|abstract|abs|meta|pdf|epdf|html|fulltext|full-text|summary|references)$/, "").replace(/\.(pdf|full|abstract|html)$/, "");
+      }
+      return /[|,"]/.test(d) ? null : `doi:${d}`;
+    }
+    if (host === "nature.com") {
+      const m = path.match(/^\/articles\/([\w.-]+?)(?:\.pdf)?$/);
+      return m ? `doi:10.1038/${m[1].toLowerCase()}` : null;
+    }
+    if (host.endsWith("arxiv.org")) {
+      const m = path.match(/^\/(?:abs|pdf|html)\/((?:[a-z-]+(?:\.[a-z]{2})?\/\d{7})|(?:\d{4}\.\d{4,5}))/i);
+      return m ? `doi:10.48550/arxiv.${m[1].toLowerCase()}` : null;
+    }
+    if (host === "pubs.rsc.org") {
+      const m = path.match(/\/([a-z]\d[a-z]{2}\d{5}[a-z0-9])$/i);
+      return m ? `doi:10.1039/${m[1].toLowerCase()}` : null;
+    }
+    if (host === "jstor.org") {
+      const m = path.match(/^\/stable\/(\d+)$/);
+      return m ? `doi:10.2307/${m[1]}` : null;
+    }
+    return null;
+  };
+
+  /** The year in a result's second line, "GE Hinton, S Osindero - Neural computation, 2006 - MIT Press". */
+  const yearOf = (byline) => {
+    const all = String(byline || "").match(/(?<![\w.:/])(?:1[89]|20)\d{2}(?=\s*(?:-|\u2013|$))/g);
+    return all ? Number(all[all.length - 1]) : null;
+  };
+
+  const KINDS = { doi: "doi", pmc: "ids.pmcid", pmid: "pmid" };
+  /** One address per kind of identifier, since OpenAlex joins different filters with "and". */
+  const keyAddresses = (keys) =>
+    Object.entries(KINDS).flatMap(([kind, filter]) => {
+      const own = keys.filter((k) => k.startsWith(`${kind}:`)).map((k) => encodeURIComponent(k.slice(kind.length + 1)));
+      return own.length ? [`${API}/works?filter=${filter}:${own.join("|")}&per_page=50&select=${RESULT_FIELDS}`] : [];
+    });
+  const titlesAddress = (titles) =>
+    `${API}/works?filter=title.search:${encodeURIComponent(`(${titles.map((t) => `"${t}"`).join(" OR ")})`)}&per_page=100&select=${RESULT_FIELDS}`;
+
+  /** The identifiers a work answers to, written as keyOf writes them. */
+  const keysOf = (work) => {
+    const out = [];
+    const doi = String(work.doi || "").toLowerCase().match(/10\.\d{4,9}\/.+/);
+    if (doi) out.push(`doi:${doi[0]}`);
+    const pmc = work.ids && String(work.ids.pmcid || "").match(/(\d+)\/?$/);
+    if (pmc) out.push(`pmc:PMC${pmc[1]}`);
+    const pmid = work.ids && work.ids.pmid ? cleanPmid(tail(work.ids.pmid)) : null;
+    if (pmid) out.push(`pmid:${pmid}`);
+    return out;
+  };
+  /** Of several works one result could be, the paper before a repository's copy, then one with an FWCI, then the more cited. */
+  const worth = (work) => {
+    const source = work.primary_location && work.primary_location.source;
+    return (PAPER_TYPES.has(work.type) && !(source && source.type === "repository") ? 2 : 0) + (typeof work.fwci === "number" ? 1 : 0);
+  };
+  const better = (a, b) => !b || (worth(a) - worth(b) || (a.cited_by_count || 0) - (b.cited_by_count || 0)) > 0;
+
+  /**
+   * Which work each result is. By its identifier when it has one, else by its whole title when the years are at most two
+   * apart (a preprint and its article): a title shared by papers years apart names neither.
+   */
+  const matchResults = (results, works, day) => {
+    const byKey = new Map();
+    const byName = new Map();
+    for (const work of works || []) {
+      for (const key of keysOf(work)) if (better(work, byKey.get(key))) byKey.set(key, work);
+      const name = title(work.title);
+      if (name) byName.set(name, [...(byName.get(name) || []), work]);
+    }
+    const found = new Map();
+    for (const result of results) {
+      let work = result.key ? byKey.get(result.key) : null;
+      if (!work && result.title) {
+        for (const other of byName.get(result.title) || []) {
+          if (result.year && other.publication_year && Math.abs(result.year - other.publication_year) > 2) continue;
+          if (better(other, work)) work = other;
+        }
+      }
+      if (work) found.set(result.id, figures(work, day));
+    }
+    return found;
+  };
+
   const profileOf = (address) => {
     const m = String(address || "").match(/[?&]user=([\w-]{12})(?:[&#]|$)/);
     return m ? m[1] : null;
@@ -199,6 +304,7 @@ var FwciLib = (() => {
 
   return {
     TITLES, PAGE, PAGES, title, isCut, telling, ownersAddress, sameName, owners, recordAddress, citingAddress, record, byTitle, profileOf,
+    SPARE, keyOf, yearOf, keyAddresses, titlesAddress, matchResults,
     BATCH, KEEP_DAYS, RETRY_DAYS, cleanPmid, batches, batchAddress, authorsAddress, countAddress, tail, today, figures,
     match, isSpent, stale, fwciText, grouped, byFwci,
   };

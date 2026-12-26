@@ -61,3 +61,13 @@ node --test test/*.mjs
 数据来自非营利科研索引 OpenAlex，发送的只有页面上论文的编号（DOI、arXiv 编号或 PubMed ID）或标题；检索词和账号信息不会发送，Frontier 不会收到任何信息。
 
 MIT licence. Questions and wrong figures: please open an issue with the profile's address or the PubMed/arXiv ID.
+
+
+## Preprints (arXiv, bioRxiv & medRxiv) and Grant / EB-1A Dossiers (v1.3.0)
+
+The Tampermonkey/Violentmonkey userscript (`userscript/fwci-google-scholar.user.js`, v1.3.0) also runs on **arXiv**, **bioRxiv**, and **medRxiv** paper pages, displaying live OpenAlex FWCI, citation percentile, independent citation share, and retraction alerts.
+
+On Google Scholar author profiles and paper panels, one click opens:
+- [Grant, tenure & EB-1A citation dossier preview](https://frontierresearch.co/grant-impact) ($49 once, PDF + Word `.docx` + CSV)
+- [Lab & Grant Team annual plans](https://frontierresearch.co/subscriptions) ($590-$1,190/yr, 5 seats, 10 to 30 dossiers)
+- [BibTeX & retraction checker](https://frontierresearch.co/check/bibtex)

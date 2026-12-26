@@ -1,5 +1,8 @@
 # FWCI for Google Scholar, PubMed & arXiv, by Frontier
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25647920.svg)](https://doi.org/10.5281/zenodo.25647920)
+
+
 A free, open-source browser add-on and Tampermonkey/Violentmonkey userscript that shows **field-weighted citation impact (FWCI)** where researchers already look papers up: in Google Scholar search results, on Google Scholar profiles, on PubMed, and on arXiv. Works on Chrome, Safari, Firefox, and Edge.
 
 ![A Google Scholar profile with a Citation impact box above the list and an FWCI under each paper](docs/scholar.png)

@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name         FWCI for Google Scholar, PubMed & arXiv, by Frontier
-// @name:zh-CN   Google Scholar、PubMed 与 arXiv 论文 FWCI 显示（Frontier）
+// @name         FWCI for Google Scholar, PubMed, arXiv, bioRxiv & medRxiv, by Frontier
+// @name:zh-CN   Google Scholar、PubMed、arXiv、bioRxiv 与 medRxiv 论文 FWCI 显示（Frontier）
 // @namespace    https://frontierresearch.co
-// @version      1.2.1
-// @description  Shows each paper's field-weighted citation impact (FWCI), citation percentile, citations, independent citations and retraction warnings on Google Scholar profiles, search results, PubMed and arXiv, with one-click sorting by FWCI.
-// @description:zh-CN 在 Google Scholar 学者主页与检索结果、PubMed 和 arXiv 页面直接显示每篇论文的 FWCI（领域加权引用影响力）、引用百分位、被引次数、他引比例和撤稿提醒，并支持一键按 FWCI 排序。
+// @version      1.3.0
+// @description  Shows each paper's field-weighted citation impact (FWCI), citation percentile, citations, independent citations and retraction warnings on Google Scholar profiles, search results, PubMed, arXiv, bioRxiv and medRxiv, with one-click sorting by FWCI and direct links to grant, tenure and EB-1A citation dossiers.
+// @description:zh-CN 在 Google Scholar 学者主页与检索结果、PubMed、arXiv、bioRxiv 与 medRxiv 页面直接显示每篇论文的 FWCI（领域加权引用影响力）、引用百分位、被引次数、他引比例和撤稿提醒，并支持一键按 FWCI 排序及直达基金、职称与 EB-1A 引用报告预览。
 // @author       Frontier (frontierresearch.co)
 // @homepageURL  https://frontierresearch.co/tools/fwci-google-scholar
 // @supportURL   https://github.com/founden-bot/pubmed-fwci/issues
@@ -28,6 +28,10 @@
 // @match        https://scholar.google.com.br/*
 // @match        https://pubmed.ncbi.nlm.nih.gov/*
 // @match        https://arxiv.org/abs/*
+// @match        https://www.biorxiv.org/content/*
+// @match        https://biorxiv.org/content/*
+// @match        https://www.medrxiv.org/content/*
+// @match        https://medrxiv.org/content/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -105,6 +109,12 @@
     const cleanArxiv = (raw) => {
       const m = String(raw == null ? "" : raw).trim().match(/^((?:[a-z-]+(?:\.[a-z]{2})?\/\d{7})|(?:\d{4}\.\d{4,5}))(?:v\d+)?$/i);
       return m ? m[1].toLowerCase() : null;
+    };
+
+    const cleanPreprintDoi = (raw) => {
+      const s = String(raw == null ? "" : raw).trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "").replace(/^doi:\s*/i, "");
+      const m = s.match(/(10\.\d{4,9}\/[^\s?#]+?)(?:v\d+)?(?:\.(?:full|abstract|article-info|article-metrics))?$/i);
+      return m ? m[1].toLowerCase().replace(/[.,;]+$/, "") : null;
     };
 
     const batches = (ids, size = BATCH) => {
@@ -427,6 +437,7 @@
       RETRY_DAYS,
       cleanPmid,
       cleanArxiv,
+      cleanPreprintDoi,
       batches,
       batchAddress,
       arxivAddress,
@@ -632,6 +643,36 @@
     return { record: kept && !kept.n ? kept : null, state, until: spentUntil };
   }
 
+  async function fetchPreprintPaper(preprintDoi, publishedDoi) {
+    const day = FwciLib.today();
+    const key = `b:${preprintDoi}`;
+    const kept = storeGet(key);
+    if (!FwciLib.stale(kept, day)) return { record: kept.n ? null : kept, state: "read", until: spentUntil };
+    const urls = [];
+    if (publishedDoi && publishedDoi !== preprintDoi) urls.push(FwciLib.doiAddress(publishedDoi));
+    urls.push(FwciLib.doiAddress(preprintDoi));
+    let state = "read";
+    let best = null;
+    for (const u of urls) {
+      const res = await call(u);
+      if (!res.ok) {
+        state = res.state;
+        continue;
+      }
+      for (const w of res.data.results || []) {
+        if (FwciLib.better(w, best)) best = w;
+      }
+      if (best && typeof best.fwci === "number") break;
+    }
+    if (best) {
+      const rec = FwciLib.figures(best, day);
+      storeSet(key, rec);
+      return { record: rec, state: "read", until: spentUntil };
+    }
+    if (state === "read") storeSet(key, { n: 1, at: day });
+    return { record: kept && !kept.n ? kept : null, state, until: spentUntil };
+  }
+
   async function fetchDetail(work) {
     if (!/^W\d+$/.test(work || "")) return null;
     const key = `d:${work}`;
@@ -753,6 +794,8 @@
     `${SITE}${path}${path.includes("?") ? "&" : "?"}utm_source=userscript&utm_medium=addon&utm_campaign=${place}`;
   const checkPath = (q) => (chinese ? `/check/zh?q=${q}` : `/check?q=${q}`);
   const citationsPath = (q) => (chinese ? `/check/citations/zh${q ? `?q=${q}` : ""}` : `/check/citations${q ? `?q=${q}` : ""}`);
+  const dossierPath = (q) => (chinese ? `/eb1a-niw-citations/zh${q ? `?q=${q}` : ""}` : `/grant-impact${q ? `?q=${q}` : ""}`);
+  const bibtexPath = () => (chinese ? "/check/bibtex/zh" : "/check/bibtex");
 
   const el = (name, className, text) => {
     const node = document.createElement(name);
@@ -854,6 +897,8 @@
           unsort: "恢复 Scholar 的顺序",
           who: "查看谁在引用这些论文（合作者单独列出）",
           full: "查看这份学术记录的完整检查",
+          dossier: "基金、职称或 EB-1A / NIW 引用报告预览",
+          plans: "实验室与团队年度套餐",
           none: "未能在 OpenAlex 中找到与此主页对应的学术记录。",
           search: "在 Frontier 上查找这个姓名",
           source: "数据来源：OpenAlex，其收录的施引文献少于 Google Scholar。由 Frontier FWCI 脚本显示。",
@@ -878,6 +923,8 @@
           unsort: "Back to Scholar's order",
           who: "See who cites this record, co-authors set apart",
           full: "Full check of this record",
+          dossier: "Grant, tenure & EB-1A dossier preview",
+          plans: "Lab & team annual plans",
           none: "No record in OpenAlex could be matched with this profile.",
           search: "Look this name up on Frontier",
           source: "Figures: OpenAlex, which counts fewer citing documents than Google Scholar. Shown by Frontier FWCI.",
@@ -935,7 +982,9 @@
         const next = el("p", "fwcipm-next");
         next.append(
           anchor(t.who, link(citationsPath(who), "scholar-own-record"), "fwcipm-strong"),
+          anchor(t.dossier, link(dossierPath(who), "scholar-dossier")),
           anchor(t.full, link(`/check/researcher?q=${who}`, "scholar-record")),
+          anchor(t.plans, link("/subscriptions", "scholar-plans")),
         );
         panel.append(figures, next, sortButton(t.sort, t.unsort, (now) => { sorted = now; applyOrder(); }));
         if (record.all > FwciLib.PAGE * FwciLib.PAGES) {
@@ -1100,6 +1149,8 @@
         alert: "有新引用时邮件通知我",
         authors: "作者的学术记录：",
         yours: "这是您的论文？查看谁在引用您的研究",
+        dossier: "基金、职称与 EB-1A 引用报告",
+        bibtex: "核查 .bib 参考文献与撤稿",
         source: "数据来源：OpenAlex。由 Frontier FWCI 脚本显示。",
       }
     : {
@@ -1129,6 +1180,8 @@
         alert: "Email me when it is cited",
         authors: "Its authors' records: ",
         yours: "Your paper? See who cites your work",
+        dossier: "Grant, tenure & EB-1A dossier",
+        bibtex: "Check a .bib file",
         source: "Figures: OpenAlex. Shown by Frontier FWCI.",
       };
 
@@ -1161,6 +1214,8 @@
         anchor(t.full, link(checkPath(rec.w), `${tag}-paper`), "fwcipm-strong"),
         anchor(t.alert, link(`/citation-alerts?q=${rec.w}`, `${tag}-alert`)),
         anchor(t.yours, link(citationsPath(""), `${tag}-own-record`)),
+        anchor(t.dossier, link(dossierPath(""), `${tag}-dossier`)),
+        anchor(t.bibtex, link(bibtexPath(), `${tag}-bibtex`)),
       );
       parts.push(next);
       if (detail && detail.a.length) {
@@ -1301,6 +1356,33 @@
     if (detail) renderPaperPanel(panel, answer.record, detail, answer, "arxiv");
   }
 
+  // ---- 5. bioRxiv & medRxiv preprint pages ----
+  async function runPreprint(tag) {
+    if (document.querySelector(".fwcipm-panel")) return;
+    const metaDoi = (document.querySelector('meta[name="citation_doi"]') || {}).content || "";
+    const pathMatch = location.pathname.match(/\/content\/(10\.\d{4,9}\/[^/?#]+)/i);
+    const preprintDoi = FwciLib.cleanPreprintDoi(metaDoi) || FwciLib.cleanPreprintDoi(pathMatch ? pathMatch[1] : "");
+    if (!preprintDoi) return;
+    const anchorEl =
+      document.querySelector("#abstract-1") ||
+      document.querySelector(".section.abstract") ||
+      document.querySelector(".highwire-cite");
+    if (!anchorEl) return;
+    const pubLink = document.querySelector('.pub_jnl a[href*="doi.org/"], .highwire-cite-metadata a[href*="doi.org/"]');
+    const pubHref = pubLink ? pubLink.getAttribute("href") || "" : "";
+    const publishedDoi = FwciLib.cleanPreprintDoi(pubHref);
+    const panel = el("section", "fwcipm fwcipm-panel");
+    panel.lang = lang;
+    panel.setAttribute("aria-label", PAPER_TEXT.heading);
+    const answer = await fetchPreprintPaper(preprintDoi, publishedDoi);
+    if (!answer) return;
+    renderPaperPanel(panel, answer.record, null, answer, tag);
+    anchorEl.after(panel);
+    if (!answer.record) return;
+    const detail = await fetchDetail(answer.record.w);
+    if (detail) renderPaperPanel(panel, answer.record, detail, answer, tag);
+  }
+
   // ---- Bootstrap ----
   injectStyle(CSS);
   pruneOldCache();
@@ -1311,5 +1393,9 @@
     runPubMed();
   } else if (host === "arxiv.org" && location.pathname.startsWith("/abs/")) {
     runArxiv();
+  } else if ((host === "www.biorxiv.org" || host === "biorxiv.org") && location.pathname.startsWith("/content/")) {
+    runPreprint("biorxiv");
+  } else if ((host === "www.medrxiv.org" || host === "medrxiv.org") && location.pathname.startsWith("/content/")) {
+    runPreprint("medrxiv");
   }
 })();

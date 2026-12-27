@@ -11,8 +11,9 @@ FWCI is a paper's citations against those expected for papers of the same field,
 
 ## Install
 
+- **Firefox:** [Add from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/fwci-google-scholar-pubmed/)
 - **Microsoft Edge:** [Add from Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/ejfeccdepomlkmjfgebjoggbmlmkgbfk)
-- **Chrome, Safari, Firefox, or any desktop browser (Tampermonkey / Violentmonkey):** [Install fwci-google-scholar.user.js](https://frontierresearch.co/tools/fwci-google-scholar.user.js) (or install directly from `userscript/fwci-google-scholar.user.js` in this repository).
+- **Chrome, Safari or any other desktop browser (Tampermonkey / Violentmonkey):** [Install fwci-google-scholar.user.js](https://frontierresearch.co/tools/fwci-google-scholar.user.js) (or install directly from `userscript/fwci-google-scholar.user.js` in this repository).
 
 Full guide and live web lookup: [frontierresearch.co/tools/fwci-google-scholar](https://frontierresearch.co/tools/fwci-google-scholar) (Chinese edition: [中文说明](https://frontierresearch.co/tools/fwci-google-scholar/zh)).
 
